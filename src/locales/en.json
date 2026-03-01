@@ -742,7 +742,8 @@
         "asia": "Asia",
         "latam": "Latin America",
         "africa": "Africa",
-        "oceania": "Oceania"
+        "oceania": "Oceania",
+        "morocco": "Morocco 🇲🇦"
       },
       "layers": {
         "startupHubs": "Startup Hubs",

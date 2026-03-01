@@ -714,7 +714,8 @@
         "asia": "亚洲",
         "latam": "拉丁美洲",
         "africa": "非洲",
-        "oceania": "大洋洲"
+        "oceania": "大洋洲",
+        "morocco": "摩洛哥 🇲🇦"
       },
       "layers": {
         "startupHubs": "创业中心",
