@@ -874,6 +874,75 @@ async function dispatch(requestUrl, req, routes, context) {
     }
   }
 
+  // YouTube live stream detection — scrape channel page to find live video ID
+  if (requestUrl.pathname === '/api/youtube/live') {
+    const channel = requestUrl.searchParams.get('channel');
+    if (!channel) return json({ error: 'Missing channel parameter' }, 400);
+    try {
+      const channelHandle = channel.startsWith('@') ? channel : `@${channel}`;
+      const liveUrl = `https://www.youtube.com/${channelHandle}/live`;
+      const response = await fetchWithTimeout(liveUrl, {
+        headers: {
+          'User-Agent': CHROME_UA,
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+      }, 15000);
+      if (!response.ok) {
+        return json({ videoId: null, isLive: false, channelExists: false });
+      }
+      const html = await response.text();
+      const channelExists = html.includes('"channelId"') || html.includes('og:url');
+      let videoId = null;
+      const detailsIdx = html.indexOf('"videoDetails"');
+      if (detailsIdx !== -1) {
+        const block = html.substring(detailsIdx, detailsIdx + 5000);
+        const vidMatch = block.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+        const liveMatch = block.match(/"isLive"\s*:\s*true/);
+        if (vidMatch && liveMatch) {
+          videoId = vidMatch[1];
+        }
+      }
+      return json({ videoId, isLive: videoId !== null, channelExists });
+    } catch (e) {
+      context.logger.warn(`YouTube live check error: ${e.message}`);
+      return json({ videoId: null, isLive: false, error: e.message });
+    }
+  }
+
+  // YouTube embed proxy — returns an HTML page that embeds YouTube player
+  if (requestUrl.pathname === '/api/youtube/embed') {
+    const videoId = requestUrl.searchParams.get('videoId');
+    if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+      return json({ error: 'Invalid or missing videoId parameter' }, 400);
+    }
+    const autoplay = requestUrl.searchParams.get('autoplay') !== '0' ? 1 : 0;
+    const mute = requestUrl.searchParams.get('mute') !== '0' ? 1 : 0;
+    const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>*{margin:0;padding:0;overflow:hidden}body{background:#000}iframe{width:100vw;height:100vh;border:0}</style>
+</head><body>
+<iframe src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplay}&mute=${mute}&controls=1&modestbranding=1&playsinline=1&rel=0&enablejsapi=1"
+  allow="autoplay;encrypted-media;picture-in-picture;fullscreen" allowfullscreen></iframe>
+<script>
+window.addEventListener('message',function(e){
+  var f=document.querySelector('iframe');
+  if(!f||!f.contentWindow)return;
+  if(e.data&&e.data.type){
+    var cmd=null;
+    if(e.data.type==='play')cmd='playVideo';
+    else if(e.data.type==='pause')cmd='pauseVideo';
+    else if(e.data.type==='mute')cmd='mute';
+    else if(e.data.type==='unmute')cmd='unMute';
+    if(cmd)f.contentWindow.postMessage(JSON.stringify({event:'command',func:cmd,args:[]}),'*');
+  }
+});
+</script></body></html>`;
+    return new Response(html, {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+    });
+  }
+
   // RSS proxy — fetch public feeds directly from desktop, no auth needed
   if (requestUrl.pathname === '/api/rss-proxy') {
     const feedUrl = requestUrl.searchParams.get('url');

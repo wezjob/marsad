@@ -1,6 +1,6 @@
 import { Panel } from './Panel';
 import { fetchLiveVideoId } from '@/services/live-news';
-import { isDesktopRuntime, getRemoteApiBaseUrl } from '@/services/runtime';
+import { isDesktopRuntime, getApiBaseUrl } from '@/services/runtime';
 import { t } from '../services/i18n';
 import { loadFromStorage, saveToStorage } from '@/utils';
 import { STORAGE_KEYS, SITE_VARIANT } from '@/config';
@@ -242,7 +242,7 @@ export class LiveNewsPanel extends Panel {
   }
 
   private get embedOrigin(): string {
-    try { return new URL(getRemoteApiBaseUrl()).origin; } catch { return 'https://worldmonitor.app'; }
+    try { return new URL(getApiBaseUrl()).origin; } catch { return 'http://127.0.0.1:46123'; }
   }
 
   private setupBridgeMessageListener(): void {
@@ -777,8 +777,9 @@ export class LiveNewsPanel extends Panel {
 
     // Always use cloud URL for iframe embeds — the local sidecar requires
     // an Authorization header that iframe src requests cannot carry.
-    const remoteBase = getRemoteApiBaseUrl();
-    const embedUrl = `${remoteBase}${this.buildDesktopEmbedPath(videoId)}`;
+    // Use local sidecar — cloud API blocked by Vercel bot protection
+    const localBase = getApiBaseUrl();
+    const embedUrl = `${localBase}${this.buildDesktopEmbedPath(videoId)}`;
 
     if (renderToken !== this.desktopEmbedRenderToken) {
       return;
