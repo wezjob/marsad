@@ -2272,6 +2272,11 @@ export class App {
     this.panels['economic'] = economicPanel;
 
     // New Regional Panels
+    const moroccoPanel = new NewsPanel('morocco', t('panels.morocco'));
+    this.attachRelatedAssetHandlers(moroccoPanel);
+    this.newsPanels['morocco'] = moroccoPanel;
+    this.panels['morocco'] = moroccoPanel;
+
     const africaPanel = new NewsPanel('africa', t('panels.africa'));
     this.attachRelatedAssetHandlers(africaPanel);
     this.newsPanels['africa'] = africaPanel;
